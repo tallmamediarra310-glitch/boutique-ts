@@ -1,9 +1,8 @@
 import "./style.css";
 import { catalogue } from "./catalogue.ts";
 import { formatPrix } from "./outils.ts";
-import type { Produit } from "./types.ts";
-
-console.log("La boutique démarre");
+import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier } from "./panier.ts";
+import type { LignePanier, Produit } from "./types.ts";
 
 function trouver<T extends HTMLElement>(selecteur: string): T {
   const element = document.querySelector<T>(selecteur);
@@ -19,6 +18,8 @@ const zoneTotal = trouver<HTMLElement>("#total");
 const compteur = trouver<HTMLSpanElement>("#compteur");
 const champRecherche = trouver<HTMLInputElement>("#recherche");
 const filtreCategorie = trouver<HTMLSelectElement>("#filtre-categorie");
+
+let panier: LignePanier[] = [];
 
 function creerCarte(produit: Produit): HTMLElement {
   const carte = document.createElement("article");
@@ -38,6 +39,10 @@ function creerCarte(produit: Produit): HTMLElement {
     bouton.disabled = true;
   } else {
     bouton.textContent = "Ajouter au panier";
+    bouton.addEventListener("click", () => {
+      panier = ajouterAuPanier(panier, produit);
+      afficherPanier();
+    });
   }
 
   carte.append(titre, prix, bouton);
@@ -45,8 +50,43 @@ function creerCarte(produit: Produit): HTMLElement {
 }
 
 function afficherCatalogue(): void {
-  zoneCatalogue.replaceChildren(...catalogue.map(creerCarte));
+  const texte = champRecherche.value.trim().toLowerCase();
+  const choix = filtreCategorie.value;
+  const toutes = ["", "toutes", "tous"].includes(choix.toLowerCase());
+
+  const visibles = catalogue.filter(
+    (produit) =>
+      produit.nom.toLowerCase().includes(texte) &&
+      (toutes || produit.categorie === choix)
+  );
+
+  zoneCatalogue.replaceChildren(...visibles.map(creerCarte));
 }
 
-afficherCatalogue();
+function creerLigne(ligne: LignePanier): HTMLLIElement {
+  const element = document.createElement("li");
+  element.textContent = `${ligne.quantite} × ${ligne.produit.nom} : ${formatPrix(ligne.produit.prix * ligne.quantite)} `;
 
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.textContent = "Retirer";
+  bouton.addEventListener("click", () => {
+    panier = retirerDuPanier(panier, ligne.produit.id);
+    afficherPanier();
+  });
+
+  element.append(bouton);
+  return element;
+}
+
+function afficherPanier(): void {
+  listePanier.replaceChildren(...panier.map(creerLigne));
+  zoneTotal.textContent = formatPrix(totalPanier(panier));
+  compteur.textContent = String(nombreArticles(panier));
+}
+
+champRecherche.addEventListener("input", afficherCatalogue);
+filtreCategorie.addEventListener("change", afficherCatalogue);
+
+afficherCatalogue();
+afficherPanier();
