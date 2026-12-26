@@ -1,4 +1,9 @@
-import type { LignePanier, Produit } from "./types.ts";
+import type { LignePanier, Produit, Resume } from "./types.ts";
+
+export const CODE_PROMO = "TERANGA10";
+export const TAUX_REMISE = 0.1;
+export const SEUIL_LIVRAISON = 30000;
+export const FRAIS_LIVRAISON = 2000;
 
 export function quantiteDans(panier: LignePanier[], idProduit: number): number {
   return panier.find((ligne) => ligne.produit.id === idProduit)?.quantite ?? 0;
@@ -13,10 +18,18 @@ export function ajouterAuPanier(panier: LignePanier[], produit: Produit): LigneP
     return [...panier, { produit, quantite: 1 }];
   }
   return panier.map((ligne) =>
-    ligne.produit.id === produit.id
-      ? { ...ligne, quantite: ligne.quantite + 1 }
-      : ligne
+    ligne.produit.id === produit.id ? { ...ligne, quantite: ligne.quantite + 1 } : ligne
   );
+}
+
+export function changerQuantite(panier: LignePanier[], idProduit: number, ecart: number): LignePanier[] {
+  return panier
+    .map((ligne) =>
+      ligne.produit.id === idProduit
+        ? { ...ligne, quantite: Math.min(ligne.quantite + ecart, ligne.produit.stock) }
+        : ligne
+    )
+    .filter((ligne) => ligne.quantite > 0);
 }
 
 export function retirerDuPanier(panier: LignePanier[], id: number): LignePanier[] {
@@ -31,12 +44,14 @@ export function totalPanier(panier: LignePanier[]): number {
   return panier.reduce((somme, ligne) => somme + ligne.produit.prix * ligne.quantite, 0);
 }
 
-export function changerQuantite(panier: LignePanier[], idProduit: number, ecart: number): LignePanier[] {
-  return panier
-    .map((ligne) =>
-      ligne.produit.id === idProduit
-        ? { ...ligne, quantite: Math.min(ligne.quantite + ecart, ligne.produit.stock) }
-        : ligne
-    )
-    .filter((ligne) => ligne.quantite > 0);
+export function codeValide(code: string): boolean {
+  return code.trim().toUpperCase() === CODE_PROMO;
+}
+
+export function resumeCommande(panier: LignePanier[], code: string): Resume {
+  const sousTotal = totalPanier(panier);
+  const remise = codeValide(code) ? Math.round(sousTotal * TAUX_REMISE) : 0;
+  const apresRemise = sousTotal - remise;
+  const livraison = panier.length === 0 || apresRemise >= SEUIL_LIVRAISON ? 0 : FRAIS_LIVRAISON;
+  return { sousTotal, remise, livraison, total: apresRemise + livraison };
 }
