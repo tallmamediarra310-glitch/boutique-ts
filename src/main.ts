@@ -1,7 +1,7 @@
 import "./style.css";
 import { catalogue } from "./catalogue.ts";
 import { formatPrix } from "./outils.ts";
-import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier } from "./panier.ts";
+import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier, quantiteDans } from "./panier.ts";
 import type { LignePanier, Produit } from "./types.ts";
 
 function trouver<T extends HTMLElement>(selecteur: string): T {
@@ -34,27 +34,40 @@ function creerCarte(produit: Produit): HTMLElement {
   prix.className = "prix";
   prix.textContent = formatPrix(produit.prix);
 
+  const stock = document.createElement("p");
   const bouton = document.createElement("button");
   bouton.type = "button";
+  bouton.textContent = "Ajouter au panier";
+
+  const reste = produit.stock - quantiteDans(panier, produit.id);
+
   if (produit.stock === 0) {
+    stock.textContent = "Rupture de stock";
     bouton.textContent = "Épuisé";
     bouton.disabled = true;
+  } else if (reste === 0) {
+    stock.textContent = "Tout le stock est dans votre panier";
+    bouton.textContent = "Stock atteint";
+    bouton.disabled = true;
+  } else if (reste <= 3) {
+    stock.textContent = `Plus que ${reste} disponible(s)`;
   } else {
-    bouton.textContent = "Ajouter au panier";
-    bouton.addEventListener("click", () => {
-      panier = ajouterAuPanier(panier, produit);
-      afficherPanier();
-    });
+    stock.textContent = `En stock : ${reste}`;
   }
 
-  carte.append(titre, prix, bouton);
+  bouton.addEventListener("click", () => {
+    panier = ajouterAuPanier(panier, produit);
+    afficherPanier();
+  });
+
+  carte.append(titre, prix, stock, bouton);
   return carte;
 }
 
 function afficherCatalogue(): void {
   const texte = champRecherche.value.trim().toLowerCase();
   const choix = filtreCategorie.value;
-  const toutes = ["", "toutes", "tous"].includes(choix.toLowerCase());
+  const toutes = choix === "toutes";
 
   const visibles = catalogue.filter(
     (produit) =>
@@ -87,6 +100,7 @@ function afficherPanier(): void {
   compteur.textContent = String(nombreArticles(panier));
   messageVide.hidden = panier.length > 0;
   boutonVider.disabled = panier.length === 0;
+  afficherCatalogue();
 }
 
 boutonVider.addEventListener("click", () => {
@@ -99,5 +113,4 @@ boutonVider.addEventListener("click", () => {
 champRecherche.addEventListener("input", afficherCatalogue);
 filtreCategorie.addEventListener("change", afficherCatalogue);
 
-afficherCatalogue();
 afficherPanier();
