@@ -1,8 +1,8 @@
 import "./style.css";
 import { catalogue } from "./catalogue.ts";
-import { formatPrix } from "./outils.ts";
+import { formatPrix, trierProduits, estTri } from "./outils.ts";
 import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier, quantiteDans, changerQuantite } from "./panier.ts";
-import type { LignePanier, Produit } from "./types.ts";
+import type { LignePanier, Produit, Tri } from "./types.ts";
 
 function trouver<T extends HTMLElement>(selecteur: string): T {
   const element = document.querySelector<T>(selecteur);
@@ -20,8 +20,10 @@ const champRecherche = trouver<HTMLInputElement>("#recherche");
 const filtreCategorie = trouver<HTMLSelectElement>("#filtre-categorie");
 const messageVide = trouver<HTMLParagraphElement>("#panier-vide");
 const boutonVider = trouver<HTMLButtonElement>("#vider");
+const choixTri = trouver<HTMLSelectElement>("#tri");
 
 let panier: LignePanier[] = [];
+let tri: Tri = "aucun";
 
 function creerCarte(produit: Produit): HTMLElement {
   const carte = document.createElement("article");
@@ -67,15 +69,14 @@ function creerCarte(produit: Produit): HTMLElement {
 function afficherCatalogue(): void {
   const texte = champRecherche.value.trim().toLowerCase();
   const choix = filtreCategorie.value;
-  const toutes = choix === "toutes";
 
   const visibles = catalogue.filter(
     (produit) =>
       produit.nom.toLowerCase().includes(texte) &&
-      (toutes || produit.categorie === choix)
+      (choix === "toutes" || produit.categorie === choix)
   );
 
-  zoneCatalogue.replaceChildren(...visibles.map(creerCarte));
+  zoneCatalogue.replaceChildren(...trierProduits(visibles, tri).map(creerCarte));
 }
 
 function creerBouton(texte: string, action: () => void): HTMLButtonElement {
@@ -122,6 +123,13 @@ boutonVider.addEventListener("click", () => {
   if (confirm("Vider le panier ?")) {
     panier = [];
     afficherPanier();
+  }
+});
+
+choixTri.addEventListener("change", () => {
+  if (estTri(choixTri.value)) {
+    tri = choixTri.value;
+    afficherCatalogue();
   }
 });
 
